@@ -42,10 +42,12 @@ test("native CLI settings require explicit opt-in", async () => {
 	const input = { model: "opus", effort: "high" as const, systemPromptFile: "/prompt", mcpConfigFile: "/mcp", allowedTools: ["mcp__learnharness__lookup"] };
 	const defaults = toClaudeArgs({ ...input, cli: { permissionMode: "bypassPermissions" } });
 	assert.equal(defaults[defaults.indexOf("--tools") + 1], "");
-	assert.equal(defaults.includes("--permission-mode"), false);
+	assert.equal(defaults[defaults.indexOf("--permission-mode") + 1], "default");
+	assert.equal(defaults.includes("bypassPermissions"), false);
 	const native = toClaudeArgs({ ...input, cli: { nativeTools: true, permissionMode: "plan", additionalDirectories: ["/allowed"] } });
 	assert.equal(native[native.indexOf("--tools") + 1], "default");
 	assert.equal(native[native.indexOf("--permission-mode") + 1], "plan");
+	assert.equal(native.filter(arg => arg === "--permission-mode").length, 1);
 	const scratch = mkdtempSync(join(tmpdir(), "lh-agy-options-"));
 	try {
 		const args = await prepareAntigravityArgs(scratch, {});

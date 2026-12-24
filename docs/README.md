@@ -13,6 +13,7 @@
 ## Development and maintenance
 
 - [Development](development.md) — setup, configuration, safe local work, debugging, and checks.
+- [Plugin authoring](plugin-authoring.md) — public API, local installation, and [release packaging and catalog discovery](plugin-authoring.md#get-your-plugin-discovered).
 - [Architecture](architecture.md) — runtime flows, storage, and integration boundaries.
 - [Prompt composition](../src/agent/prompts/README.md) — source fragments and user overrides.
 - [Tool-content recovery](tool-content-recovery.md) — display-only recovery of model-authored escaping defects.
@@ -29,3 +30,5 @@
 ## About these docs
 
 These guides follow the repository source. For a particular installed release, use the documentation at its Git tag and its release notes. Archived plans are historical; unmerged proposals are not documented as available features.
+
+- [Visualizations from selected text](selection-visualizations.md) — inline plots, mathematical animations, and interactive widgets.

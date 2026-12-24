@@ -74,3 +74,4 @@ export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
 
 export { localCliResponse } from "./local-cli.ts";
+export { selectionVisualResponse } from "./selection-visuals.ts";

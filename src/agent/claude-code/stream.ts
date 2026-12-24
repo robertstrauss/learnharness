@@ -36,7 +36,7 @@ import { ContextWindowProbe } from "./context-window.ts";
 import { addLiveProcess, getLiveProcess, removeLiveProcess, type LiveProcess } from "./live-processes.ts";
 import { configurationForReuse, conversationForReuse } from "./reuse-context.ts";
 import { markRejectedSendToUser, type SendToUserRejection } from "./rejected-output.ts";
-import { BRIDGE_SERVER_NAME, createToolBridge, toolNameFromMcp, type PendingToolCall, type ToolBridge } from "./tool-bridge.ts";
+import { createToolBridge, MCP_TOOL_PREFIX, toolNameFromMcp, type PendingToolCall, type ToolBridge } from "./tool-bridge.ts";
 import { toClaudeInput, toStreamJsonLine } from "./transcript.ts";
 
 type RunClaudeOptions = { cwd: string; env: NodeJS.ProcessEnv; signal?: AbortSignal };
@@ -108,7 +108,7 @@ export function toClaudeArgs(input: ClaudeArgsInput): string[] {
 		input.systemPromptFile,
 		"--tools",
 		input.cli?.nativeTools ? "default" : "",
-		...(input.cli?.nativeTools ? ["--permission-mode", input.cli.permissionMode ?? "default", ...(input.cli.additionalDirectories ?? []).flatMap(dir => ["--add-dir", dir])] : []),
+		...(input.cli?.nativeTools ? (input.cli.additionalDirectories ?? []).flatMap(dir => ["--add-dir", dir]) : []),
 		"--strict-mcp-config",
 		"--mcp-config",
 		input.mcpConfigFile,
@@ -120,6 +120,8 @@ export function toClaudeArgs(input: ClaudeArgsInput): string[] {
 		JSON.stringify({ disableAllHooks: true, outputStyle: "default", env: { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" } }),
 		"--disable-slash-commands",
 		"--no-session-persistence",
+		"--permission-mode",
+		input.cli?.nativeTools ? input.cli.permissionMode ?? "default" : "default",
 		"--permission-prompts",
 		"none",
 		...(input.allowedTools.length > 0 ? ["--allowedTools", input.allowedTools.join(",")] : []),
@@ -168,6 +170,11 @@ function isParsableToolInput(json: string): boolean {
 	}
 }
 
+// Runtime metadata can come from caller-supplied declarations or options.
+function diagnosticIdentifier(value: string | undefined): string {
+	return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[^A-Za-z0-9_.:-]/.test(value) ? value : "unknown";
+}
+
 class ClaudeTurn {
 	private readonly output: AssistantMessage & Pick<LhMessage, "cliContextWindow">;
 	private readonly contentIndexes = new Map<number, number>();
@@ -197,6 +204,7 @@ class ClaudeTurn {
 		private readonly stream: AssistantMessageEventStream,
 		model: Model<Api>,
 		private readonly harnessToolNames: ReadonlySet<string>,
+		private readonly sessionId: string | undefined,
 		private readonly nativeTools = false,
 	) {
 		this.output = createOutput(model);
@@ -396,12 +404,13 @@ class ClaudeTurn {
 			}
 
 			case "toolUse":
-				if (!block.name.startsWith(`mcp__${BRIDGE_SERVER_NAME}__`)) {
+				if (!block.name.startsWith(MCP_TOOL_PREFIX)) {
 					// Models sometimes call a harness tool by its bare name. With --tools "" the CLI has no such
 					// tool, answers it with an error result and the model retries under the MCP name.
 					if (this.harnessToolNames.has(block.name)) {
 						this.skippedBareCall = true;
 						if (block.name === SEND_TO_USER_TOOL) this.rejectedSendToUser = "bare-name";
+						console.warn(`claude CLI skipped bare harness tool call ${diagnosticIdentifier(block.name)} (session ${diagnosticIdentifier(this.sessionId)})`);
 						return;
 					}
 					if (this.nativeTools) { this.skippedNativeCall = true; return; } // Native execution stays inside the explicitly enabled CLI policy.
@@ -863,7 +872,7 @@ export function createClaudeCodeStreamFunction(runClaude: RunClaude): StreamFunc
 	return (model, context, options) => {
 		const stream = createAssistantMessageEventStream();
 		const cli = localCliOptions("claude-code");
-		const turn = new ClaudeTurn(stream, model, new Set(getCurrentTools(context.messages).map((tool) => tool.name)), cli.nativeTools === true);
+		const turn = new ClaudeTurn(stream, model, new Set(getCurrentTools(context.messages).map((tool) => tool.name)), options?.sessionId, cli.nativeTools === true);
 
 		const env = toClaudeEnv();
 		// An existing child must not retain stale authentication/routing after env changes.
