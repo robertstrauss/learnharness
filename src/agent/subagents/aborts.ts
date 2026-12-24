@@ -1,3 +1,4 @@
+import { isServerCancelling, registerShutdownParticipant } from "../../../lib/server-shutdown.mjs";
 /**
  * Job abort registry — WHO can actually kill a running sub-agent.
  *
@@ -30,6 +31,7 @@ function registry(): Map<string, AbortController> {
 /** The runner registers its controller at job start (idempotent overwrite). */
 export function registerJobAbort(jobId: string, controller: AbortController): void {
 	registry().set(jobId, controller);
+	if (isServerCancelling()) controller.abort();
 }
 
 /** The runner unregisters in its finally block (job settled or unwound). */
@@ -58,3 +60,9 @@ export function fireJobAbort(jobId: string): boolean {
 	controller.abort();
 	return true;
 }
+
+// Keep registrations until worker finally blocks finish persisting outcomes.
+registerShutdownParticipant("jobs", {
+	active: () => registry().size,
+	cancel: () => { for (const controller of registry().values()) controller.abort(); },
+});

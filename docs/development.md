@@ -27,8 +27,12 @@ No key is needed to open the UI. Configure connections and the Strong/Cheap/Visi
 
 ```sh
 npm run build          # stage core plugins, then Next production/standalone build
-npm start              # serve the production build with Next
+npm start              # serve the production build with graceful shutdown
 ```
+
+For the browser production server (`npm start`), the first **Ctrl+C** stops new connections and lets existing requests/work drain. If browser event streams or agent work remain, the terminal warns that a second **Ctrl+C** will cancel work and close connections. That second press allows up to five seconds for partial-answer saves and cleanup, then exits even if browser tabs stay open. Duplicate forwarded signals within 250 ms count as one press. A normal `kill` (SIGTERM) starts the same bounded cancellation immediately. At the deadline, unfinished output may be lost; already saved data is retained. Pending job deliveries remain available for the next session instead of launching new automatic turns during shutdown.
+
+Use `npm start` for this behavior; raw `next start` bypasses the launcher. The browser launcher uses Next's documented custom-server API; it is separate from Electron's generated standalone server. `npm run dev` and Electron retain their own shutdown lifecycles.
 
 `npm run desktop:dist` is the local **signed macOS** packaging path, not a portable unsigned shortcut. Prerequisites and Windows/Linux instructions are in [Desktop builds and releases](desktop-release.md).
 

@@ -1,3 +1,4 @@
+import { isServerCancelling, registerShutdownParticipant } from "../../lib/server-shutdown.mjs";
 /**
  * The running-turn registry (background-turn runner wave, owner ruling
  * 2026-09-25): chatId → the live PiTurnHandle. THE reattach surface —
@@ -75,6 +76,7 @@ export function clearTurnFailure(chatId: string): void {
  *  starts). One per chat by construction — the 409 guard. */
 export function registerTurn(chatId: string, handle: PiTurnHandle): void {
 	runs().set(chatId, handle);
+	if (isServerCancelling()) handle.abort();
 }
 
 /** Unregister at settle — LAST (after endTurn). Preparation passes its
@@ -118,3 +120,8 @@ export function settledTurnResponse(chatId?: string): Response {
 		},
 	});
 }
+
+registerShutdownParticipant("turns", {
+	active: () => runs().size,
+	cancel: () => { for (const handle of runs().values()) handle.abort(); },
+});

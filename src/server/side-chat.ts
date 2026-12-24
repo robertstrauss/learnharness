@@ -1,3 +1,4 @@
+import { isServerCancelling, registerShutdownParticipant } from "../../lib/server-shutdown.mjs";
 /** Combined side-question service: #487's durable, server-owned lifecycle
  * behind #451's floating companion. One thread per explanation/check segment.
  * Every main request captures new raw activity across all threads. Delivery
@@ -67,6 +68,8 @@ export interface SideChatService {
 	setOpen(chatId: string, threadId: string, open: boolean): SideChatThread | "unknown-chat" | "unknown-thread";
 	stop(chatId: string, threadId: string): boolean;
 	stopAll(chatId: string): void;
+	activeCount(): number;
+	cancelAll(): void;
 	settled(chatId: string, threadId: string): Promise<void>;
 }
 const runKey = (chatId: string, threadId: string) => `${chatId}\u0000${threadId}`;
@@ -280,6 +283,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 			listeners: new Set(), settled: Promise.resolve(),
 		};
 		runs.set(key, run);
+		if (isServerCancelling()) run.controller.abort();
 		const broadcast = (event: SideStreamEvent) => {
 			for (const listener of [...run.listeners]) { try { listener(event); } catch { /* detached view */ } }
 		};
@@ -409,6 +413,8 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 		for (const [key, run] of runs) if (key.startsWith(`${chatId}\u0000`)) run.controller.abort();
 	}
 	return { list, projectThreads, ask, watch, snapshot, setOpen, stop, stopAll,
+		activeCount: () => runs.size,
+		cancelAll: () => { for (const run of runs.values()) run.controller.abort(); },
 		settled: (chatId, threadId) => runs.get(runKey(chatId, threadId))?.settled ?? Promise.resolve() };
 }
 
@@ -429,3 +435,5 @@ export const sideChats: SideChatService = ((globalThis as typeof globalThis & Si
 	chatStore: stores.chatStore, engineFor: productionEngineFor, cachedEngineFor: cachedNativeSideEngine, beforeAsk: awaitCompaction,
 	instructions: () => composeSideChatInstructions(effectiveSettings().agent.prompts),
 }));
+
+registerShutdownParticipant("side-chats", { active: () => sideChats.activeCount(), cancel: () => sideChats.cancelAll() });

@@ -1,3 +1,4 @@
+import { registerShutdownStream } from "../../lib/server-shutdown.mjs";
 /**
  * THE NOTIFICATION CHANNEL (push-architecture slice 1): GET /api/events is
  * an SSE response over the core event bus — one connection per open
@@ -19,8 +20,8 @@
  * unnecessary, harmless, and it makes dead-connection detection cheap).
  *
  * The DIFFERENCE from the turn stream is lifetime: a turn's stream ends at
- * settle ([DONE]); this channel ends when the CLIENT goes away — cancel()
- * is the only end, and it must leave the bus untouched for other windows.
+ * settle ([DONE]); this channel ends when the client goes away or shutdown closes
+ * the connection. Both paths release the listener and heartbeat.
  * The closure shape (teardown assigned in start, called in cancel) is the
  * ui-stream subscribe() pattern.
  */
@@ -35,11 +36,13 @@ export function eventsResponse(): Response {
 			let closed = false;
 			let heartbeat: ReturnType<typeof setInterval> | undefined;
 			let unsubscribe: (() => void) | undefined;
+			let releaseShutdown: (() => void) | undefined;
 
 			const stop = () => {
 				if (closed) return;
 				closed = true;
 				unsubscribe?.();
+				releaseShutdown?.();
 				if (heartbeat) clearInterval(heartbeat);
 			};
 			// Enqueue is the ONLY place the socket can reject us (the reader
@@ -64,6 +67,7 @@ export function eventsResponse(): Response {
 			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
 
 			teardown = stop;
+			releaseShutdown = registerShutdownStream(() => { stop(); controller.close(); });
 		},
 		cancel() {
 			// The view went away: drop the listener + timer. The bus keeps

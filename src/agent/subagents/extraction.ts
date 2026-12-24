@@ -1,3 +1,4 @@
+import { isServerCancelling, registerShutdownParticipant } from "../../../lib/server-shutdown.mjs";
 import * as crypto from "node:crypto";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
@@ -1017,6 +1018,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 			usage: prev?.usage ?? {}, // phase changes never lose usage
 			controller: prev?.controller ?? new AbortController(),
 		});
+		if (isServerCancelling()) runningExtractions.get(jobKey)!.controller.abort();
 		// Every phase transition announces the dock (push S5, 2026-10-02):
 		// notify-after-write — the registry is the feed's truth.
 		emit("activity-changed", {});
@@ -1675,3 +1677,8 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 	return { startExtraction, runExtraction, importNotes };
 }
 
+
+registerShutdownParticipant("extractions", {
+	active: () => runs().running.size + runs().inFlight.size,
+	cancel: () => { for (const run of runs().running.values()) run.controller.abort(); },
+});
