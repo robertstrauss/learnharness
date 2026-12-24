@@ -16,6 +16,20 @@
   <a href="https://discord.gg/5tCHHQEB2e">Discord</a>
 </p>
 
+## Added in this fork
+
+- **Local agent CLIs:** connect Codex, Antigravity (`agy exec`), or Claude Code using their existing CLI authentication, with model, effort, and permission controls in LearnHarness. [Setup and options](docs/local-cli-providers.md).
+- **Create visual from selected text:** select tutor text and choose **Create visual** beside **Ask** and **Cite** to generate diagrams, interactive widgets, Matplotlib plots, or Manim animations. Results appear inline in a collapsible **visualization** section. [Renderers and setup](docs/selection-visualizations.md).
+- **Graceful browser-server shutdown:** the first Ctrl+C warns if clients or work remain; the second cancels work and allows up to five seconds for saving and cleanup before exiting, even with browser tabs open. [Running locally](docs/development.md).
+
+Select text and choose **Create visual**:
+
+![Selected tutor text with Cite, Ask, and Create visual actions](docs/assets/create-visual-selection.png)
+
+The generated explanation appears inline below the selected passage:
+
+![Inline visualization comparing fixed-dimensional and growing-dimensional asymptotic behavior](docs/assets/inline-visualization-example.png)
+
 LearnHarness uses AI agents to plan and teach lessons from your current understanding to your goal. It builds a detailed picture of what you understand and how you reason. That picture is updated as you learn.
 
 Instead of just giving you an explanation, it uses your answers and thinking to decide what you need next. Teaching builds understanding one reasoning step at a time. Practice makes it usable. A persistent knowledge graph carries it across sessions.
